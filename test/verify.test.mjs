@@ -65,6 +65,15 @@ test('browser checks follow the exact operation and validate the final result', 
   }
 });
 
+test('says why a run could not start', async t => {
+  for (const [errorCode, message] of [['browser_quota_exhausted', /No browser test runs left/], ['new_code', /did not confirm/], ['toString', /did not confirm/]]) {
+    await t.test(errorCode, async t => {
+      const { run } = setup(t, (_, __, n) => n === 1 ? queued : { ...queued, status: 'failed', errorCode });
+      await assert.rejects(run(), message);
+    });
+  }
+});
+
 test('queued command success is distinct from an unsuccessful measurement', async t => {
   for (const check of ['timeout', 'failure', 'error', 'unknown']) {
     await t.test(check, async t => {

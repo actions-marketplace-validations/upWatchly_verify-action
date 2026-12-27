@@ -31,9 +31,18 @@ const hints = {
   401: 'Check the REST key and its expiration.',
   403: 'Check plan, key permissions and allowed operations.',
   404: 'Check the monitor IDs and workspace.',
-  409: 'Check whether the monitor is paused.',
+  409: 'Check whether the monitor is paused. Only browser checks run while paused.',
   429: 'Check the manual check and API request limits.',
   503: 'Check agent availability for the configured regions.',
+};
+
+// An operation is accepted first, so what stops the run arrives with its result.
+const failures = {
+  browser_quota_exhausted: 'No browser test runs left. Free has 10 in total, paid plans get new ones every month.',
+  rate_limited: hints[429],
+  forbidden: hints[403],
+  precondition_failed: 'The monitor changed during the check. Run the job again.',
+  unavailable: 'Upwatchly could not finish the run. Run the job again.',
 };
 
 function client(key, deadline, wait) {
@@ -83,6 +92,9 @@ function receipt(state, data, regions) {
   if (data.status === 'queued' || data.status === 'running') {
     state.operation = data.operationId;
     return;
+  }
+  if (data.status === 'failed' && Object.hasOwn(failures, data.errorCode ?? '')) {
+    throw new VerificationError(failures[data.errorCode]);
   }
   if (data.status !== 'succeeded' || data.result?.id !== state.id) {
     throw new VerificationError('The API did not confirm this monitor check.');

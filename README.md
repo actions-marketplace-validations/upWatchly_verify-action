@@ -4,7 +4,7 @@ Run existing [Upwatchly](https://upwatchly.com) monitors after deployment. The s
 
 ## Quick start
 
-Create an API key in the monitors' workspace with the connection type **Public API**. Click **Deselect all**, open **Monitors** and select **Run checks**. **View** turns on by itself. Save the key as the GitHub Actions secret `UPWATCHLY_VERIFY_KEY`. This action needs no GitHub token permissions.
+Works on every plan, including Free. Create an API key in the monitors' workspace with the connection type **Public API**. Click **Deselect all**, open **Monitors** and select **Run checks**. **View** turns on by itself. Save the key as the GitHub Actions secret `UPWATCHLY_VERIFY_KEY`. This action needs no GitHub token permissions.
 
 ```yaml
 - name: Deploy and wait for startup
@@ -22,9 +22,26 @@ Create an API key in the monitors' workspace with the connection type **Public A
 
 ## What counts as a pass
 
-- **Browser and Playwright** — The action follows the command's `operationId` and checks that its result belongs to the requested monitor. Only `check: success` passes. A completed operation can still contain a failed check. Each command uses one browser run in the monitor's first region.
+- **Browser and Playwright** — The action follows the command's `operationId` and checks that its result belongs to the requested monitor. Only `check: success` passes. A completed operation can still contain a failed check. Each command uses one browser test run in the monitor's first region: Free has 10 in total, paid plans have a monthly number. A paused check runs too, so you can keep a check only for your workflow.
 - **HTTP, TCP and ping** — The [REST API](https://public-api.upwatchly.com/v1/docs) schedules a probe. The action waits for a fresh observation timestamped after the request began. Probe history has no operation ID, so a new regularly scheduled observation also qualifies. Keep the runner clock synchronized. Allow enough time for the monitoring interval and ingestion delay.
 - **Regions** — By default, one fresh passing region is sufficient per probe monitor. Any matching DOWN in the returned window fails the step. Set `regions` to require all listed regions for each monitor. This filters results and does not change the monitor configuration. A manual ping targets only the first configured region. Other regions follow their schedule. Use a separate step without `regions` for browser and Playwright monitors.
+
+## Run a Playwright script without a schedule
+
+Free saves browser checks without a schedule, and this action can still run them. The browser starts on Upwatchly's servers, so the job installs neither Playwright nor Chrome, and the test account stays in Upwatchly.
+
+1. In Upwatchly, open **Browser checks**, click **New browser check**, paste the script and save it.
+2. Copy the ID next to its name into the repository variable `CHECKOUT_PLAYWRIGHT_ID`.
+3. Add the step after your deploy:
+
+```yaml
+- uses: upWatchly/verify-action@v1
+  with:
+    api-key: ${{ secrets.UPWATCHLY_VERIFY_KEY }}
+    monitors: ${{ vars.CHECKOUT_PLAYWRIGHT_ID }}
+```
+
+On a paid plan, pause the check to get the same.
 
 ## Verify during maintenance
 
